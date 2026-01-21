@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Context Payload Example</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            line-height: 1.6;
+            color: #f0f0f0;
+            background: linear-gradient(135deg, #050511, #000000);
+            padding: 20px;
+            margin: 0;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1, h2, h3 {
+            color: #00F0FF;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        h2 {
+            border-bottom: 1px solid #BC13FE;
+            padding-bottom: 10px;
+            margin-top: 40px;
+        }
+        pre {
+            background-color: #1E1E1E;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            color: #00F0FF;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        code {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+        .tech-stack {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .tech-item {
+            background-color: rgba(188, 19, 254, 0.2);
+            border: 1px solid #BC13FE;
+            color: #00F0FF;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+        .feature-list {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        .feature-list li {
+            margin-bottom: 10px;
+            padding-left: 25px;
+            position: relative;
+        }
+        .feature-list li:before {
+            content: "•";
+            color: #BC13FE;
+            font-size: 20px;
+            position: absolute;
+            left: 0;
+        }
+        .file-section {
+            margin-bottom: 40px;
+        }
+        .copy-button {
+            background-color: #BC13FE;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        .copy-button:hover {
+            background-color: #9610c7;
+        }
+        .input-section {
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .input-section input {
+            width: 70%;
+            padding: 12px;
+            border-radius: 5px;
+            border: 1px solid #BC13FE;
+            background-color: rgba(0, 0, 0, 0.3);
+            color: white;
+            font-size: 16px;
+        }
+        .input-section button {
+            background-color: #00F0FF;
+            color: #050511;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .input-section button:hover {
+            background-color: #00d0dd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Context Payload Generator</h1>
+        
+        <div class="input-section">
+            <input type="text" id="appIdea" placeholder="Enter your app idea here..." value="A senior tech assistant app with voice commands and accessibility features">
+            <button onclick="generatePayload()">Generate Payload</button>
+        </div>
+        
+        <div id="result">
+            <h2>Context Payload for <span id="appName">senior_tech_assistant</span></h2>
+            
+            <h3>Project Name</h3>
+            <code id="projectName">senior_tech_assistant</code>
+            
+            <h3>Tech Stack</h3>
+            <div class="tech-stack" id="techStack">
+                <span class="tech-item">Flutter</span>
+                <span class="tech-item">Riverpod</span>
+                <span class="tech-item">Supabase</span>
+                <span class="tech-item">GoRouter</span>
+                <span class="tech-item">Lucide Icons</span>
+                <span class="tech-item">FlexColorScheme</span>
+                <span class="tech-item">fpdart</span>
+            </div>
+            
+            <h3>Core Features</h3>
+            <ul class="feature-list" id="features">
+                <li>Voice Commands</li>
+                <li>Accessibility Settings</li>
+                <li>Step-by-Step Guides</li>
+            </ul>
+            
+            <div class="file-section">
+                <h3>File 1: .cursorrules</h3>
+                <pre id="cursorrules"># .cursorrules - Strict Development Rules
+
+## Tech Stack Enforcement
+- You must use Riverpod with Code Generation (@riverpod). Never use Provider.
+- All state management must follow the Repository pattern with proper separation of concerns.
+- Use GoRouter for navigation. No MaterialPageRoute or Navigator direct usage.
+- Use Supabase for backend services including auth, database, and storage.
+- Implement proper error handling with Either&lt;Failure, Success&gt; pattern (fpdart).
+
+## Code Style Enforcement
+- All UI must use the 'FlexColorScheme' package. No hardcoded hex colors.
+- Use Lucide Icons for all iconography needs.
+- Follow a strict naming convention: repositories end with 'Repository', providers with 'Provider'.
+- All text visible to users must be extracted into a localization file.
+- Every widget must have proper documentation comments.
+
+## File Hygiene
+- Never create a file without ensuring its folder exists.
+- Never leave 'TODO' comments.
+- Every file must have proper imports organized alphabetically.
+- Maximum file length: 300 lines. Extract components when exceeding.
+- Every feature must have its own folder with data, domain, and presentation subfolders.
+
+## Error Handling
+- Wrap all async calls in a functional 'Either&lt;Failure, Success&gt;' pattern (fpdart).
+- Every repository method must return an Either type.
+- UI must handle loading, error, and success states for all async operations.
+- Implement proper error reporting and logging.
+- Use try-catch blocks with specific exception handling, not generic catches.
+
+## Testing Requirements
+- Every repository must have unit tests.
+- UI components must have widget tests.
+- Use mocks for external dependencies in tests.
+- Aim for at least 80% code coverage.</pre>
+                <button class="copy-button" onclick="copyToClipboard('cursorrules')">Copy to Clipboard</button>
+            </div>
+            
+            <div class="file-section">
+                <h3>File 2: architecture.md</h3>
+                <pre id="architecture"># senior_tech_assistant Architecture Blueprint
+
+## Overview
+This document outlines the architecture for the senior_tech_assistant Flutter application. The app follows Clean Architecture principles with a feature-first folder structure, ensuring separation of concerns and testability.
+
+## Core Features
+- Voice Commands
+- Accessibility Settings
+- Step-by-Step Guides
+
+## Architecture Layers
+
+### 1. Presentation Layer
+- **Responsibility**: UI components, screens, and widgets
+- **Pattern**: Screen -> ViewModel -> UI State
+- **Key Components**:
+  - Screens: Main UI containers
+  - Widgets: Reusable UI components
+  - Providers: UI state management with Riverpod
+
+### 2. Domain Layer
+- **Responsibility**: Business logic and rules
+- **Pattern**: Use Cases / Services
+- **Key Components**:
+  - Entities: Core business objects
+  - Providers: Business logic providers
+  - Failures: Domain-specific error types
+
+### 3. Data Layer
+- **Responsibility**: Data access and manipulation
+- **Pattern**: Repository Pattern
+- **Key Components**:
+  - Repositories: Abstract data access
+  - Data Sources: Concrete implementations (API, local storage)
+  - DTOs: Data Transfer Objects
+
+## State Management
+- Riverpod with code generation (@riverpod) for reactive state management
+- AsyncValue for handling loading, error, and data states
+- Immutable state objects with copyWith methods
+
+## Navigation
+- GoRouter for declarative routing
+- Nested routes for feature-specific flows
+- Deep linking support
+
+## Error Handling
+- Either&lt;Failure, Success&gt; pattern from fpdart
+- Typed failures for different error scenarios
+- Graceful error presentation to users
+
+## Data Persistence
+- Supabase for backend services
+- Secure storage for sensitive data
+- Shared preferences for user settings
+- Offline support with local caching
+
+## UI/UX Guidelines
+- FlexColorScheme for consistent theming
+- Responsive design for all screen sizes
+- Accessibility support (TalkBack, VoiceOver)
+- Smooth animations and transitions</pre>
+                <button class="copy-button" onclick="copyToClipboard('architecture')">Copy to Clipboard</button>
+            </div>
+            
+            <div class="file-section">
+                <h3>File 3: Master Prompt</h3>
+                <pre id="masterPrompt">I have set up the rules in .cursorrules.
+
+STEP 1: Initialize the project with senior_tech_assistant.
+
+STEP 2: Install these specific dependencies:
+- flutter_riverpod: ^2.4.0
+- riverpod_annotation: ^2.2.0
+- go_router: ^10.1.0
+- supabase_flutter: ^1.10.0
+- flex_color_scheme: ^7.3.0
+- lucide_icons: ^1.0.0
+- fpdart: ^1.1.0
+- shared_preferences: ^2.2.0
+- flutter_secure_storage: ^8.0.0
+- freezed: ^2.4.0
+- json_serializable: ^6.7.0
+- build_runner: ^2.4.0
+- riverpod_generator: ^2.3.0
+
+STEP 3: Create the folder structure exactly as shown in 'folder_structure_tree'.
+
+STEP 4: Implement the 'AuthRepository' first with Supabase integration. Create proper Either&lt;AuthFailure, User&gt; return types.
+
+STEP 5: Set up the app theme using FlexColorScheme with a color scheme that matches the app's purpose.
+
+STEP 6: Implement the GoRouter configuration with routes for all screens.
+
+STEP 7: Build the authentication flow (login and registration screens).
+
+STEP 8: Implement the home screen with the main features.
+
+STEP 9: Add the settings screen with theme toggle and user preferences.
+
+STEP 10: Implement proper error handling throughout the app.
+
+Act autonomously. Do not ask me for permission. Begin.</pre>
+                <button class="copy-button" onclick="copyToClipboard('masterPrompt')">Copy to Clipboard</button>
+            </div>
+            
+            <div class="file-section">
+                <h3>Folder Structure Tree</h3>
+                <pre id="folderStructure">lib/
+  src/
+    features/
+      auth/
+        data/
+          auth_repository.dart
+          auth_datasource.dart
+        domain/
+          auth_failure.dart
+          auth_state.dart
+          auth_provider.dart
+        presentation/
+          login_screen.dart
+          register_screen.dart
+          widgets/
+            auth_button.dart
+            auth_field.dart
+      home/
+        data/
+          home_repository.dart
+        domain/
+          home_state.dart
+          home_provider.dart
+        presentation/
+          home_screen.dart
+          widgets/
+            feature_card.dart
+      settings/
+        data/
+          settings_repository.dart
+        domain/
+          settings_state.dart
+          settings_provider.dart
+        presentation/
+          settings_screen.dart
+    core/
+      errors/
+        app_failure.dart
+        failure.dart
+      theme/
+        app_theme.dart
+        app_colors.dart
+      utils/
+        extensions.dart
+        validators.dart
+      router/
+        app_router.dart
+      widgets/
+        app_button.dart
+        app_text_field.dart</pre>
+                <button class="copy-button" onclick="copyToClipboard('folderStructure')">Copy to Clipboard</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function copyToClipboard(elementId) {
+            const element = document.getElementById(elementId);
+            const text = element.innerText;
+            
+            navigator.clipboard.writeText(text).then(() => {
+                const button = element.nextElementSibling;
+                const originalText = button.innerText;
+                button.innerText = "Copied!";
+                setTimeout(() => {
+                    button.innerText = originalText;
+                }, 2000);
+            });
+        }
+        
+        function generatePayload() {
+            const appIdea = document.getElementById('appIdea').value.toLowerCase();
+            let appName = 'generic_app';
+            let features = ['Authentication', 'User Profiles', 'Settings'];
+            
+            if (appIdea.includes('senior') || appIdea.includes('elder') || appIdea.includes('accessibility')) {
+                appName = 'senior_tech_assistant';
+                features = ['Voice Commands', 'Accessibility Settings', 'Step-by-Step Guides'];
+            } else if (appIdea.includes('fitness') || appIdea.includes('workout')) {
+                appName = 'fitness_tracker';
+                features = ['Workout Tracking', 'Progress Charts', 'Nutrition Log'];
+            } else if (appIdea.includes('recipe') || appIdea.includes('cook')) {
+                appName = 'recipe_manager';
+                features = ['Recipe Database', 'Shopping Lists', 'Meal Planning'];
+            } else if (appIdea.includes('todo') || appIdea.includes('task')) {
+                appName = 'task_manager';
+                features = ['Task Lists', 'Reminders', 'Priority Sorting'];
+            } else if (appIdea.includes('chat') || appIdea.includes('message')) {
+                appName = 'chat_messenger';
+                features = ['Real-time Messaging', 'Group Chats', 'Media Sharing'];
+            }
+            
+            // Update the UI with the new values
+            document.getElementById('appName').textContent = appName;
+            document.getElementById('projectName').textContent = appName;
+            
+            // Update features
+            const featuresList = document.getElementById('features');
+            featuresList.innerHTML = '';
+            features.forEach(feature => {
+                const li = document.createElement('li');
+                li.textContent = feature;
+                featuresList.appendChild(li);
+            });
+            
+            // Update architecture.md
+            const architecture = document.getElementById('architecture');
+            const architectureContent = architecture.textContent;
+            architecture.textContent = architectureContent
+                .replace(/^# .*$/m, `# ${appName} Architecture Blueprint`)
+                .replace(/^- .*$/gm, '')
+                .replace(/^## Core Features\n$/m, `## Core Features\n${features.map(f => `- ${f}`).join('\n')}\n`);
+            
+            // Update master prompt
+            const masterPrompt = document.getElementById('masterPrompt');
+            const masterPromptContent = masterPrompt.textContent;
+            masterPrompt.textContent = masterPromptContent
+                .replace(/^STEP 1: Initialize the project with .*\.$/m, `STEP 1: Initialize the project with ${appName}.`);
+        }
+    </script>
+</body>
+</html>

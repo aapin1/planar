@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Local env files
+.env
+.env.local
+
+# Firebase
+.firebase/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE
+.idea/
+.vscode/
