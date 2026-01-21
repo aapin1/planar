@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Users collection - only accessible by backend (admin SDK)
+    match /users/{userId} {
+      // No client-side access - all operations go through Cloud Functions
+      allow read, write: if false;
+    }
+  }
+}
