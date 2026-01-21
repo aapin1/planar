@@ -33,6 +33,13 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Environment variables and secrets
+.env
+.env.*
+*.env
+.firebase/
+firebase-debug.log
+
 # Symbolication related
 app.*.symbols
 

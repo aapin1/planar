@@ -1,16 +1,19 @@
 /// Service to interact with Anthropic's Claude API
 class AnthropicService {
-  // Fixed API key - always use this key for all requests
-  static const String _apiKey = '***REMOVED***';
+  // API key should be loaded from environment variables or secure storage
+  // This is a placeholder - actual key should be loaded securely at runtime
+  static String _apiKey = '';
   
-  /// Get the API key - always returns the fixed key
+  /// Get the API key - should be loaded from secure storage
   String getApiKey() {
+    // TODO: Implement secure API key loading
     return _apiKey;
   }
   
-  /// Check if API key is set - always true since we use a fixed key
+  /// Check if API key is set
   Future<bool> isApiKeySet() async {
-    return true;
+    // TODO: Implement proper API key validation
+    return _apiKey.isNotEmpty;
   }
   
   /// Get the current thinking message based on the progress
