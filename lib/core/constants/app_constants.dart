@@ -14,6 +14,9 @@ class AppConstants {
   static const Duration shortAnimationDuration = Duration(milliseconds: 200);
   static const Duration mediumAnimationDuration = Duration(milliseconds: 500);
   static const Duration longAnimationDuration = Duration(milliseconds: 800);
+
+  // Local storage keys
+  static const String hasGeneratedSpecKey = 'planar_has_generated_spec';
   
   // Loading screen messages
   static const List<String> loadingMessages = [

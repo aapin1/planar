@@ -36,9 +36,15 @@ migrate_working_dir/
 # Environment variables and secrets
 .env
 .env.*
+!.env.example
 *.env
 .firebase/
 firebase-debug.log
+
+# API keys and sensitive files
+lib/services/api_keys.dart
+lib/config/secrets.dart
+lib/services/keys.dart
 
 # Symbolication related
 app.*.symbols

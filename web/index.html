@@ -16,23 +16,70 @@
   -->
   <base href="$FLUTTER_BASE_HREF">
 
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preload" href="main.dart.js" as="script">
+  <link rel="preload" href="canvaskit/canvaskit.js" as="script">
+  <link rel="preload" href="canvaskit/canvaskit.wasm" as="fetch" crossorigin>
+
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Planar - Transform your app ideas into detailed technical specifications instantly with our AI-powered architecture generator. Get started with Planar today.">
+  <meta name="keywords" content="Planar, Planar AI, app specifications, technical architecture, app blueprint, app development, AI architect, Flutter, software design">
+  <meta name="author" content="Planar AI">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="canonical" href="https://planar-ai.com/">
+  
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://planar-ai.com/">
+  <meta property="og:title" content="Planar - AI App Specification Generator">
+  <meta property="og:description" content="Transform your app ideas into detailed technical specifications instantly with our AI-powered architecture generator. Get started with Planar today.">
+  <meta property="og:image" content="https://planar-ai.com/icons/Icon-512.png">
+  
+  <!-- Twitter -->
+  <meta property="twitter:card" content="summary_large_image">
+  <meta property="twitter:url" content="https://planar-ai.com/">
+  <meta property="twitter:title" content="Planar - AI App Specification Generator">
+  <meta property="twitter:description" content="Transform your app ideas into detailed technical specifications instantly with our AI-powered architecture generator. Get started with Planar today.">
+  <meta property="twitter:image" content="https://planar-ai.com/icons/Icon-512.png">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="spec_architect">
+  <meta name="apple-mobile-web-app-title" content="Planar AI">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>spec_architect</title>
+  <title>Planar - AI App Specification Generator | Planar AI</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Structured Data for SEO -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Planar",
+    "alternateName": "Planar AI",
+    "description": "Transform your app ideas into detailed technical specifications instantly with our AI-powered architecture generator.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Web",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "url": "https://planar-ai.com/",
+    "image": "https://planar-ai.com/icons/Icon-512.png"
+  }
+  </script>
 </head>
 <body>
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    {{flutter_bootstrap_js}}
+  </script>
 </body>
 </html>

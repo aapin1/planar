@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,6 +9,7 @@ import 'package:iconsax/iconsax.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:animated_text_kit/animated_text_kit.dart';
 import 'package:avatar_glow/avatar_glow.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:spec_architect/core/constants/app_constants.dart';
 import 'package:spec_architect/core/theme/app_colors.dart';
 import 'package:spec_architect/features/home/domain/conversation_state.dart';
@@ -17,6 +19,7 @@ import 'package:spec_architect/features/home/presentation/widgets/clarification_
 import 'package:spec_architect/features/credits/domain/credits_provider.dart';
 import 'package:spec_architect/features/credits/presentation/credit_counter.dart';
 import 'package:spec_architect/features/credits/presentation/refill_modal.dart';
+import 'package:spec_architect/services/auth_service.dart';
 import 'package:spec_architect/services/speech_service.dart';
 
 /// The main Architect Screen - "Consultative Architect" interface
@@ -51,6 +54,9 @@ class _ArchitectScreenState extends ConsumerState<ArchitectScreen>
   
   // Speech service for voice input
   final SpeechService _speechService = SpeechService();
+
+  // Auth service for sign-in gating
+  final AuthService _authService = AuthService();
   
   // Transcribed text
   String _transcribedText = '';
@@ -77,8 +83,74 @@ class _ArchitectScreenState extends ConsumerState<ArchitectScreen>
       setState(() => _isFocused = _focusNode.hasFocus);
     });
     
-    // Pre-initialize speech service so it's ready on first click
-    _initSpeechService();
+    // Pre-initialize speech service so it's ready on first click (skip on web)
+    if (!kIsWeb) {
+      _initSpeechService();
+    }
+  }
+
+  Widget _buildAuthGateCallout() {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.data != null) {
+          return const SizedBox.shrink();
+        }
+
+        return Column(
+          children: [
+            const SizedBox(height: 24),
+            GlassContainer(
+              padding: const EdgeInsets.all(16),
+              borderRadius: BorderRadius.circular(14),
+              child: Row(
+                children: [
+                  const Icon(
+                    Iconsax.lock_1,
+                    color: AppColors.electricCyan,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Sign in required to generate architectures.',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton(
+                    onPressed: _showAuthDialog,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.electricCyan,
+                      foregroundColor: Colors.black,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: Text(
+                      'Sign in',
+                      style: GoogleFonts.inter(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
   
   /// Pre-initialize speech service for faster first response
@@ -133,6 +205,7 @@ class _ArchitectScreenState extends ConsumerState<ArchitectScreen>
                 ],
               ),
             ),
+
           ),
           
           // Transcription overlay (only visible when listening)
@@ -260,6 +333,8 @@ class _ArchitectScreenState extends ConsumerState<ArchitectScreen>
                 ),
               ),
             ),
+
+            _buildAuthGateCallout(),
             
             const SizedBox(height: 60),
             
@@ -1140,6 +1215,11 @@ class _ArchitectScreenState extends ConsumerState<ArchitectScreen>
       });
       return;
     }
+
+    final isSignedIn = await _ensureSignedIn();
+    if (!isSignedIn) {
+      return;
+    }
     
     // Set UI to listening state immediately for better UX
     setState(() {
@@ -1287,5 +1367,253 @@ class _ArchitectScreenState extends ConsumerState<ArchitectScreen>
     
     // Submit the prompt to the architect provider
     await ref.read(architectProvider.notifier).submitPrompt(prompt);
+  }
+
+  Future<bool> _ensureSignedIn() async {
+    if (FirebaseAuth.instance.currentUser != null) {
+      return true;
+    }
+
+    await _showAuthDialog();
+    return FirebaseAuth.instance.currentUser != null;
+  }
+
+  Future<void> _showAuthDialog() async {
+    final emailController = TextEditingController();
+    final passwordController = TextEditingController();
+    String? errorMessage;
+    bool isLoading = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            Future<void> handleEmailAuth({required bool isSignUp}) async {
+              final email = emailController.text.trim();
+              final password = passwordController.text;
+
+              if (!email.contains('@') || password.length < 6) {
+                setState(() => errorMessage = 'Enter a valid email and password.');
+                return;
+              }
+
+              setState(() {
+                isLoading = true;
+                errorMessage = null;
+              });
+
+              try {
+                if (isSignUp) {
+                  await _authService.signUpWithEmail(email, password);
+                } else {
+                  await _authService.signInWithEmail(email, password);
+                }
+              } catch (e) {
+                setState(() => errorMessage = _formatAuthError(e));
+              } finally {
+                if (context.mounted) {
+                  setState(() => isLoading = false);
+                }
+              }
+
+              if (FirebaseAuth.instance.currentUser != null && dialogContext.mounted) {
+                Navigator.of(dialogContext).pop();
+              }
+            }
+
+            Future<void> handleGoogleAuth() async {
+              setState(() {
+                isLoading = true;
+                errorMessage = null;
+              });
+
+              try {
+                await _authService.signInWithGoogle();
+              } catch (e) {
+                setState(() => errorMessage = _formatAuthError(e));
+              } finally {
+                if (context.mounted) {
+                  setState(() => isLoading = false);
+                }
+              }
+
+              if (FirebaseAuth.instance.currentUser != null && dialogContext.mounted) {
+                Navigator.of(dialogContext).pop();
+              }
+            }
+
+            return AlertDialog(
+              backgroundColor: AppColors.deepMidnightBlue,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: Text(
+                'Sign in to continue',
+                style: GoogleFonts.inter(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              content: SizedBox(
+                width: 360,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildAuthTextField(
+                      controller: emailController,
+                      hintText: 'Email',
+                      isPassword: false,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildAuthTextField(
+                      controller: passwordController,
+                      hintText: 'Password (min 6 chars)',
+                      isPassword: true,
+                    ),
+                    if (errorMessage != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        errorMessage!,
+                        style: GoogleFonts.inter(
+                          color: AppColors.error,
+                          fontSize: 12,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    _buildAuthActionButton(
+                      label: 'Sign in',
+                      isPrimary: true,
+                      isLoading: isLoading,
+                      onPressed: () => handleEmailAuth(isSignUp: false),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildAuthActionButton(
+                      label: 'Create account',
+                      isPrimary: false,
+                      isLoading: isLoading,
+                      onPressed: () => handleEmailAuth(isSignUp: true),
+                    ),
+                    const SizedBox(height: 10),
+                    _buildAuthActionButton(
+                      label: 'Continue with Google',
+                      isPrimary: false,
+                      isLoading: isLoading,
+                      onPressed: handleGoogleAuth,
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isLoading ? null : () => Navigator.of(dialogContext).pop(),
+                  child: Text(
+                    'Not now',
+                    style: GoogleFonts.inter(color: AppColors.textSecondary),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildAuthTextField({
+    required TextEditingController controller,
+    required String hintText,
+    required bool isPassword,
+  }) {
+    return TextField(
+      controller: controller,
+      obscureText: isPassword,
+      keyboardType: isPassword ? TextInputType.visiblePassword : TextInputType.emailAddress,
+      textInputAction: isPassword ? TextInputAction.done : TextInputAction.next,
+      style: GoogleFonts.inter(color: AppColors.textPrimary, fontSize: 14),
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: AppColors.glassFill,
+        hintText: hintText,
+        hintStyle: GoogleFonts.inter(color: AppColors.textSecondary),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: AppColors.glassBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: AppColors.glassBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: AppColors.electricCyan.withOpacity(0.6)),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      ),
+    );
+  }
+
+  Widget _buildAuthActionButton({
+    required String label,
+    required bool isPrimary,
+    required bool isLoading,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: isLoading ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: isPrimary ? AppColors.electricCyan : AppColors.glassFill,
+          foregroundColor: isPrimary ? Colors.black : AppColors.textPrimary,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: AppColors.glassBorder),
+          ),
+        ),
+        child: isLoading
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(
+                label,
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+      ),
+    );
+  }
+
+  String _formatAuthError(Object error) {
+    if (error is FirebaseAuthException) {
+      switch (error.code) {
+        case 'configuration-not-found':
+          return 'Authentication is not enabled for this Firebase project.';
+        case 'operation-not-allowed':
+          return 'This sign-in method is disabled.';
+        case 'email-already-in-use':
+          return 'That email is already in use. Try signing in.';
+        case 'invalid-email':
+          return 'Enter a valid email address.';
+        case 'weak-password':
+          return 'Password is too weak. Use at least 6 characters.';
+        case 'user-not-found':
+          return 'No account found for this email.';
+        case 'wrong-password':
+          return 'Incorrect password. Try again.';
+        case 'network-request-failed':
+          return 'Network error. Check your connection.';
+        default:
+          return error.message ?? error.code;
+      }
+    }
+
+    return error.toString();
   }
 }

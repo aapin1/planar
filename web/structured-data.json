@@ -1,0 +1,16 @@
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Planar",
+  "alternateName": "Planar AI",
+  "description": "Transform your app ideas into detailed technical specifications instantly with our AI-powered architecture generator.",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Web",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "url": "https://planar-ai.com/",
+  "image": "https://planar-ai.com/icons/Icon-512.png"
+}

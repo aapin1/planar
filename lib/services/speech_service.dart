@@ -32,12 +32,11 @@ class SpeechService {
         },
         debugLogging: kDebugMode,
       );
-      _isInitialized = result ?? true;
+      _isInitialized = result;
       return _isInitialized;
     } catch (e) {
-      // On web, assume it works
-      _isInitialized = true;
-      return true;
+      print('Speech initialization error: $e');
+      return false;
     }
   }
   
@@ -48,11 +47,8 @@ class SpeechService {
     Function(String)? onError,
     String? existingText,
   }) async {
-    // Increment session ID - any results from old sessions will be ignored
     _sessionId++;
     final currentSession = _sessionId;
-    
-    // Store base text for appending
     _baseText = existingText ?? '';
     _onResult = onResult;
     
@@ -60,31 +56,24 @@ class SpeechService {
     if (!_isInitialized) {
       final ok = await initialize();
       if (!ok) {
-        if (onError != null) onError('Could not initialize');
+        if (onError != null) onError('Could not initialize speech recognition');
         return false;
       }
     }
     
     // Stop any existing session
     if (_speech.isListening) {
-      try {
-        await _speech.stop();
-      } catch (e) {
-        // Ignore
-      }
+      await _speech.stop();
     }
     
     _active = true;
     if (onStatusChange != null) onStatusChange(true);
     
     try {
-      // Start listening
-      final started = await _speech.listen(
+      // Start listening - this returns immediately, results come via callback
+      await _speech.listen(
         onResult: (SpeechRecognitionResult result) {
-          // Ignore if from old session or not active
-          if (currentSession != _sessionId || !_active) {
-            return;
-          }
+          if (currentSession != _sessionId || !_active) return;
           
           String text = result.recognizedWords;
           if (text.isEmpty) return;
@@ -95,7 +84,6 @@ class SpeechService {
           // Combine with base text
           String fullText = _baseText.isEmpty ? text : '$_baseText $text';
           
-          // Send to callback
           if (_onResult != null) {
             _onResult!(result.finalResult ? fullText : '$fullText...');
           }
@@ -106,17 +94,11 @@ class SpeechService {
         cancelOnError: false,
         listenMode: ListenMode.dictation,
       );
-      
-      // Handle null on web
-      if (started == null || started == true) {
-        return true;
-      }
-      
-      _active = false;
-      if (onError != null) onError('Failed to start listening');
-      return false;
+      return true;
     } catch (e) {
+      print('Error starting speech recognition: $e');
       _active = false;
+      if (onStatusChange != null) onStatusChange(false);
       if (onError != null) onError('Error: $e');
       return false;
     }

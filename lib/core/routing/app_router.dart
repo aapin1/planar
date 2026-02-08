@@ -5,6 +5,7 @@ import 'package:spec_architect/core/constants/app_constants.dart';
 import 'package:spec_architect/features/home/presentation/architect_screen.dart';
 import 'package:spec_architect/features/result/presentation/result_screen_v2.dart';
 import 'package:spec_architect/features/settings/presentation/settings_screen.dart';
+import 'package:spec_architect/screens/api_test_screen.dart';
 
 // Provider for the router
 final routerProvider = Provider<GoRouter>((ref) {
@@ -91,6 +92,22 @@ class AppRouter {
                 opacity: animation,
                 child: child,
               ),
+            );
+          },
+        ),
+      ),
+      
+      // API Test route
+      GoRoute(
+        path: '/api-test',
+        name: 'api-test',
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: const ApiTestScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(
+              opacity: animation,
+              child: child,
             );
           },
         ),

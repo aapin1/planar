@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spec_architect/features/credits/domain/credits_state.dart';
@@ -179,11 +180,16 @@ class Credits extends _$Credits {
       );
       
       if (success) {
+        if (kIsWeb) {
+          state = state.copyWith(isLoading: false);
+          return true;
+        }
+
         // Payment successful - credits will be added by webhook
         // Poll backend to get updated balance
         await Future.delayed(const Duration(seconds: 2));
         await refreshCredits();
-        
+
         state = state.copyWith(isLoading: false);
         return true;
       } else {

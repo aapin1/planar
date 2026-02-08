@@ -132,10 +132,10 @@ class ClarificationCard extends StatelessWidget {
         children: [
           // Main tappable area for selection
           GestureDetector(
-            onTap: () {
+            onTap: () async {
               // Haptic feedback for selection
               HapticFeedback.mediumImpact();
-              onOptionSelected(option);
+              await _handleOptionTap(option, context);
             },
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -238,6 +238,91 @@ class ClarificationCard extends StatelessWidget {
       default:
         return Icon(Iconsax.setting_2, color: color, size: size);
     }
+  }
+
+  Future<void> _handleOptionTap(ClarificationOption option, BuildContext context) async {
+    final isOther = option.id.toLowerCase() == 'other';
+    if (!isOther) {
+      onOptionSelected(option);
+      return;
+    }
+
+    final controller = TextEditingController();
+    final response = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.deepMidnightBlue,
+          title: Text(
+            'Other',
+            style: GoogleFonts.inter(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: TextField(
+            controller: controller,
+            minLines: 3,
+            maxLines: 3,
+            textInputAction: TextInputAction.done,
+            keyboardType: TextInputType.multiline,
+            style: GoogleFonts.inter(color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'Type your answer...',
+              hintStyle: GoogleFonts.inter(
+                color: AppColors.textSecondary,
+              ),
+              enabledBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.glassBorder),
+              ),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.electricCyan),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(color: AppColors.textSecondary),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final text = controller.text.trim();
+                if (text.isEmpty) {
+                  return;
+                }
+                Navigator.of(dialogContext).pop(text);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.electricCyan,
+                foregroundColor: Colors.black,
+              ),
+              child: Text(
+                'Use response',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    final trimmed = response?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return;
+    }
+
+    final shortLabel = trimmed.length > 40 ? '${trimmed.substring(0, 40)}...' : trimmed;
+    onOptionSelected(
+      ClarificationOption(
+        id: 'other',
+        label: 'Other: $shortLabel',
+        value: trimmed,
+      ),
+    );
   }
 }
 

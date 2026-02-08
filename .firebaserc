@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "sigil-a5a2d"
+  },
+  "targets": {
+    "sigil-a5a2d": {
+      "hosting": {
+        "sigil-a5a2d": [
+          "sigil-a5a2d"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

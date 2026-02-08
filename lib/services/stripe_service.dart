@@ -3,27 +3,76 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:spec_architect/services/auth_service.dart';
 
 /// Service for handling Stripe payments with secure backend integration
 /// 
 /// SECURITY: All payment logic happens on the backend (Firebase Functions)
 /// This service only handles UI and communicates with the backend
 class StripeService {
-  // Firebase Functions base URL - UPDATE THIS after deploying functions
-  // Format: https://us-central1-YOUR-PROJECT-ID.cloudfunctions.net
-  static const String _functionsBaseUrl = 'https://us-central1-YOUR-PROJECT-ID.cloudfunctions.net';
+  // Firebase Functions base URL
+  static const String _functionsBaseUrl = String.fromEnvironment(
+    'FUNCTIONS_BASE_URL',
+    defaultValue: 'https://us-central1-sigil-a5a2d.cloudfunctions.net',
+  );
   
-  // Stripe publishable key - get from Stripe Dashboard
-  // Use pk_test_ for testing, pk_live_ for production
-  static const String _publishableKey = 'pk_test_YOUR_PUBLISHABLE_KEY';
-  
-  // SharedPreferences key for storing user ID
-  static const String _userIdKey = 'planar_user_id';
+  // Stripe publishable key (live key)
+  static const String _publishableKey = String.fromEnvironment(
+    'STRIPE_PUBLISHABLE_KEY',
+    defaultValue: 'pk_live_51SrMZ1RwHNZUtYfv9Vhuq8Dl1DoB5toCDMNdSJJEcEHRjC04QXewuTrboOaghPtHh5vqCKWjwGBM7McZpX4i3U9d00Oy6OP5cR',
+  );
+
+  // App base URL for web redirects
+  static const String _appBaseUrl = String.fromEnvironment(
+    'APP_BASE_URL',
+    defaultValue: 'https://planar-67983.web.app',
+  );
+
+  // Merchant identifier for Apple Pay (optional)
+  static const String _merchantIdentifier = String.fromEnvironment(
+    'STRIPE_MERCHANT_IDENTIFIER',
+    defaultValue: '',
+  );
   
   // Cached user ID
   String? _userId;
+  
+  final AuthService _authService = AuthService();
+
+  /// Creates a Stripe Checkout session for web payments
+  Future<String> createCheckoutSession({
+    required String packId,
+    String? email,
+  }) async {
+    try {
+      final userId = await getUserId();
+
+      final response = await http.post(
+        Uri.parse('$_functionsBaseUrl/createCheckoutSession'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'userId': userId,
+          'packId': packId,
+          'email': email,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final url = data['url'] as String?;
+        if (url == null || url.isEmpty) {
+          throw Exception('Checkout URL missing from response');
+        }
+        return url;
+      } else {
+        throw Exception('Failed to create checkout session: ${response.body}');
+      }
+    } catch (e) {
+      print('Error creating checkout session: $e');
+      rethrow;
+    }
+  }
   
   /// Initializes Stripe with the publishable key
   /// Call this in main.dart before runApp()
@@ -32,31 +81,26 @@ class StripeService {
     Stripe.publishableKey = _publishableKey;
     
     // For web, we need to set the merchant identifier
-    if (kIsWeb) {
-      Stripe.merchantIdentifier = 'merchant.com.planarai';
+    if (!kIsWeb && _merchantIdentifier.isNotEmpty) {
+      Stripe.merchantIdentifier = _merchantIdentifier;
     }
     
     // Apply settings
     await Stripe.instance.applySettings();
   }
   
-  /// Gets or creates a unique user ID for this device
+  /// Gets a unique user ID
+  /// Uses device ID as fallback for web
   /// This ID is used to track credits in Firestore
   Future<String> getUserId() async {
     // Return cached ID if available
-    if (_userId != null) return _userId!;
-    
-    // Try to load from SharedPreferences
-    final prefs = await SharedPreferences.getInstance();
-    _userId = prefs.getString(_userIdKey);
-    
-    // Generate new ID if not found
-    if (_userId == null) {
-      _userId = const Uuid().v4();
-      await prefs.setString(_userIdKey, _userId!);
+    if (_userId != null) {
+      return _userId!;
     }
-    
-    return _userId!;
+
+    final userId = await _authService.getUserId();
+    _userId = userId;
+    return userId;
   }
   
   /// Initializes user in Firestore (gives 1 free credit to new users)
@@ -176,6 +220,7 @@ class StripeService {
         paymentSheetParameters: SetupPaymentSheetParameters(
           paymentIntentClientSecret: clientSecret,
           merchantDisplayName: 'Planar AI',
+          returnURL: kIsWeb ? _appBaseUrl : null,
           style: ThemeMode.dark,
           appearance: const PaymentSheetAppearance(
             colors: PaymentSheetAppearanceColors(
@@ -221,6 +266,25 @@ class StripeService {
     String? email,
   }) async {
     try {
+      if (kIsWeb) {
+        final checkoutUrl = await createCheckoutSession(
+          packId: packId,
+          email: email,
+        );
+
+        final launched = await launchUrl(
+          Uri.parse(checkoutUrl),
+          mode: LaunchMode.platformDefault,
+          webOnlyWindowName: '_blank',
+        );
+
+        if (!launched) {
+          throw Exception('Failed to open Stripe checkout.');
+        }
+
+        return true;
+      }
+
       // Step 1: Create PaymentIntent on backend
       final intentData = await createPaymentIntent(
         packId: packId,

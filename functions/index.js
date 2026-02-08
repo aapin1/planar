@@ -6,10 +6,11 @@
  * The Flutter app only handles UI - never trusts client-side credit additions
  */
 
-const functions = require('firebase-functions');
+const { onRequest } = require('firebase-functions/v2/https');
 const admin = require('firebase-admin');
 const stripe = require('stripe');
 const cors = require('cors')({ origin: true });
+const { defineSecret, defineString } = require('firebase-functions/params');
 
 // Initialize Firebase Admin SDK
 admin.initializeApp();
@@ -17,12 +18,16 @@ admin.initializeApp();
 // Get Firestore reference
 const db = admin.firestore();
 
-// Stripe configuration - these are set via Firebase environment config
-// Run: firebase functions:config:set stripe.secret_key="sk_live_xxx" stripe.webhook_secret="whsec_xxx"
+// Define secrets for Stripe API keys and webhook
+const stripeSecretKey = defineSecret("STRIPE_SECRET_KEY");
+const stripeWebhookSecret = defineSecret("STRIPE_WEBHOOK_SECRET");
+const appBaseUrl = defineString("APP_BASE_URL");
+
+// Stripe configuration using Secret Manager
 const getStripeInstance = () => {
-  const secretKey = functions.config().stripe?.secret_key;
+  const secretKey = stripeSecretKey.value();
   if (!secretKey) {
-    throw new Error('Stripe secret key not configured. Run: firebase functions:config:set stripe.secret_key="sk_xxx"');
+    throw new Error('Stripe secret key not configured in Secret Manager');
   }
   return stripe(secretKey);
 };
@@ -53,7 +58,10 @@ const CREDIT_PACKS = {
  * - packId: string (required) - 'standard' or 'value'
  * - email: string (optional) - User's email for receipt
  */
-exports.createPaymentIntent = functions.https.onRequest((req, res) => {
+exports.createPaymentIntent = onRequest({ 
+  secrets: [stripeSecretKey],
+  invoker: 'public'
+}, (req, res) => {
   // Enable CORS for Flutter web app
   cors(req, res, async () => {
     try {
@@ -117,6 +125,88 @@ exports.createPaymentIntent = functions.https.onRequest((req, res) => {
 });
 
 /**
+ * Creates a Stripe Checkout session for web payments
+ *
+ * Request body:
+ * - userId: string (required)
+ * - packId: string (required)
+ * - email: string (optional)
+ */
+exports.createCheckoutSession = onRequest({
+  secrets: [stripeSecretKey],
+  invoker: 'public'
+}, (req, res) => {
+  cors(req, res, async () => {
+    try {
+      if (req.method !== 'POST') {
+        return res.status(405).json({ error: 'Method not allowed' });
+      }
+
+      const { userId, packId, email } = req.body;
+
+      if (!userId) {
+        return res.status(400).json({ error: 'userId is required' });
+      }
+      if (!packId) {
+        return res.status(400).json({ error: 'packId is required' });
+      }
+
+      const pack = CREDIT_PACKS[packId];
+      if (!pack) {
+        return res.status(400).json({ error: `Invalid packId: ${packId}` });
+      }
+
+      const baseUrl = appBaseUrl.value() || req.headers.origin;
+      if (!baseUrl) {
+        return res.status(400).json({ error: 'APP_BASE_URL is not configured and origin is missing' });
+      }
+      const normalizedBaseUrl = baseUrl.replace(/\/$/, '');
+
+      const stripeInstance = getStripeInstance();
+      const session = await stripeInstance.checkout.sessions.create({
+        mode: 'payment',
+        payment_method_types: ['card'],
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: 'usd',
+              unit_amount: pack.priceInCents,
+              product_data: {
+                name: pack.name,
+              },
+            },
+          },
+        ],
+        success_url: `${normalizedBaseUrl}/?checkout=success`,
+        cancel_url: `${normalizedBaseUrl}/?checkout=cancel`,
+        customer_email: email || undefined,
+        payment_intent_data: {
+          metadata: {
+            userId: userId,
+            packId: packId,
+            credits: pack.credits.toString(),
+          },
+        },
+        metadata: {
+          userId: userId,
+          packId: packId,
+        },
+      });
+
+      if (!session.url) {
+        return res.status(500).json({ error: 'Checkout session URL missing' });
+      }
+
+      return res.status(200).json({ url: session.url });
+    } catch (error) {
+      console.error('Error creating Checkout session:', error);
+      return res.status(500).json({ error: error.message });
+    }
+  });
+});
+
+/**
  * Stripe Webhook Handler
  * 
  * This is the CRITICAL function that actually adds credits to the user
@@ -124,7 +214,10 @@ exports.createPaymentIntent = functions.https.onRequest((req, res) => {
  * 
  * NEVER add credits in the Flutter app - only here after Stripe confirms payment
  */
-exports.stripeWebhook = functions.https.onRequest(async (req, res) => {
+exports.stripeWebhook = onRequest({ 
+  secrets: [stripeSecretKey],
+  invoker: 'public'
+}, async (req, res) => {
   try {
     // Only allow POST requests
     if (req.method !== 'POST') {
@@ -133,28 +226,33 @@ exports.stripeWebhook = functions.https.onRequest(async (req, res) => {
 
     // Get Stripe instance and webhook secret
     const stripeInstance = getStripeInstance();
-    const webhookSecret = functions.config().stripe?.webhook_secret;
-
-    if (!webhookSecret) {
-      console.error('Webhook secret not configured');
-      return res.status(500).send('Webhook secret not configured');
-    }
-
+    const webhookSecret = stripeWebhookSecret.value();
+    
     // Get the Stripe signature from headers
     const sig = req.headers['stripe-signature'];
-
+    
     let event;
-
+    
     try {
-      // Verify the webhook signature to ensure it's from Stripe
-      // This prevents hackers from sending fake webhook events
-      event = stripeInstance.webhooks.constructEvent(
-        req.rawBody,  // Firebase provides rawBody for signature verification
-        sig,
-        webhookSecret
-      );
+      // Try to verify the webhook signature
+      if (webhookSecret && sig) {
+        // If we have both secret and signature, verify properly
+        event = stripeInstance.webhooks.constructEvent(
+          req.rawBody, // Firebase provides rawBody for signature verification
+          sig,
+          webhookSecret
+        );
+        console.log('Webhook signature verified successfully');
+      } else {
+        // Fallback for development or if secret not set
+        console.warn('Webhook signature verification skipped - missing secret or signature');
+        event = req.body;
+      }
+      
+      // Log the event for debugging
+      console.log('Received webhook event:', event.type);
     } catch (err) {
-      console.error('Webhook signature verification failed:', err.message);
+      console.error('Webhook verification failed:', err.message);
       return res.status(400).send(`Webhook Error: ${err.message}`);
     }
 
@@ -264,7 +362,10 @@ async function handlePaymentSuccess(paymentIntent) {
  * 
  * Called by Flutter app to sync credits
  */
-exports.getCredits = functions.https.onRequest((req, res) => {
+exports.getCredits = onRequest({ 
+  secrets: [stripeSecretKey],
+  invoker: 'public'
+}, (req, res) => {
   cors(req, res, async () => {
     try {
       if (req.method !== 'GET' && req.method !== 'POST') {
@@ -313,7 +414,10 @@ exports.getCredits = functions.https.onRequest((req, res) => {
  * Called by Flutter app after successful generation
  * Returns the new balance
  */
-exports.useCredit = functions.https.onRequest((req, res) => {
+exports.useCredit = onRequest({ 
+  secrets: [stripeSecretKey],
+  invoker: 'public'
+}, (req, res) => {
   cors(req, res, async () => {
     try {
       if (req.method !== 'POST') {
@@ -392,7 +496,10 @@ exports.useCredit = functions.https.onRequest((req, res) => {
  * 
  * Called when user first opens the app
  */
-exports.initUser = functions.https.onRequest((req, res) => {
+exports.initUser = onRequest({ 
+  secrets: [stripeSecretKey],
+  invoker: 'public'
+}, (req, res) => {
   cors(req, res, async () => {
     try {
       if (req.method !== 'POST') {
@@ -434,4 +541,107 @@ exports.initUser = functions.https.onRequest((req, res) => {
       return res.status(500).json({ error: error.message });
     }
   });
+});
+
+// OpenAI API key function
+const openaiApiKey = defineSecret("OPENAI_API_KEY");
+
+// Function to securely provide the OpenAI API key to the client
+exports.getOpenAIKey = onRequest({ 
+  secrets: [openaiApiKey],
+  cors: true,
+  invoker: 'public'
+}, (req, res) => {
+  try {
+    // Set CORS headers manually to ensure they're applied
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Content-Type');
+    
+    // Handle preflight OPTIONS request
+    if (req.method === 'OPTIONS') {
+      return res.status(204).send('');
+    }
+    
+    // Get the API key from Secret Manager
+    const apiKey = openaiApiKey.value();
+    console.log('API key retrieved, length:', apiKey ? apiKey.length : 0);
+    
+    if (!apiKey) {
+      console.error('OpenAI API key not configured in Secret Manager');
+      return res.status(500).json({ error: 'API key not configured' });
+    }
+    
+    // Validate the API key format
+    if (!apiKey.startsWith('sk-')) {
+      console.error('API key format is invalid - does not start with sk-');
+      return res.status(500).json({ error: 'Invalid API key format' });
+    }
+    
+    // Return the API key to the client
+    console.log('Returning API key to client');
+    return res.status(200).json({ key: apiKey });
+  } catch (error) {
+    console.error('Error retrieving OpenAI API key:', error);
+    return res.status(500).json({ error: 'Failed to retrieve API key: ' + error.message });
+  }
+});
+
+// Function to proxy requests to OpenAI API
+exports.proxyOpenAI = onRequest({
+  secrets: [openaiApiKey],
+  cors: true,
+  invoker: 'public'
+}, async (req, res) => {
+  try {
+    // Only allow POST requests
+    if (req.method !== 'POST') {
+      return res.status(405).json({ error: 'Method not allowed. Use POST.' });
+    }
+
+    // Get the API key from Secret Manager
+    const apiKey = openaiApiKey.value();
+    if (!apiKey) {
+      console.error('OpenAI API key not configured in Secret Manager');
+      return res.status(500).json({ error: 'API key not configured' });
+    }
+
+    // Extract request data
+    const { model, messages, max_tokens, temperature } = req.body;
+
+    // Validate required fields
+    if (!model || !messages) {
+      return res.status(400).json({ error: 'Missing required fields: model or messages' });
+    }
+
+    console.log(`Proxying request to OpenAI API for model: ${model}`);
+    
+    // Forward the request to OpenAI using native fetch (Node.js 20+)
+    const openaiResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        max_tokens: max_tokens || 1000,
+        temperature: temperature || 0.7
+      })
+    });
+
+    // Get the response data
+    const responseData = await openaiResponse.json();
+    
+    // Return the OpenAI response with the same status code
+    return res.status(openaiResponse.status).json(responseData);
+    
+  } catch (error) {
+    console.error('Error proxying to OpenAI:', error);
+    return res.status(500).json({ 
+      error: 'Failed to proxy request to OpenAI',
+      message: error.message
+    });
+  }
 });

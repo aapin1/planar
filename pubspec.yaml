@@ -28,6 +28,7 @@ dependencies:
   avatar_glow: ^3.0.1
   flutter_highlight: ^0.7.0
   highlight: ^0.7.0
+  cupertino_icons: ^1.0.6
   
   # Utilities
   url_launcher: ^6.1.12
@@ -37,6 +38,12 @@ dependencies:
   shared_preferences: ^2.2.0
   speech_to_text: ^6.3.0
   uuid: ^4.2.1
+  
+  # Firebase
+  firebase_core: ^2.15.0
+  firebase_analytics: ^10.4.4
+  firebase_auth: ^4.17.0
+  google_sign_in: ^6.1.0
   
   # Stripe Payments
   flutter_stripe: ^10.1.1
@@ -56,4 +63,3 @@ flutter:
   assets:
     - assets/animations/
     - assets/images/
-    - .env

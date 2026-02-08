@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spec_architect/core/constants/app_constants.dart';
 import 'package:spec_architect/features/home/domain/conversation_state.dart';
 import 'package:spec_architect/features/credits/domain/credits_provider.dart';
 import 'package:spec_architect/services/sigil_architect_service.dart';
@@ -97,6 +99,7 @@ class Architect extends _$Architect {
         if (analysisResult.generatedSpec != null) {
           // Deduct one credit for successful generation
           await ref.read(creditsProvider.notifier).useCredit();
+          await _markHasGeneratedSpec();
           
           // Specification already generated - go directly to complete
           state = state.copyWith(
@@ -207,6 +210,7 @@ class Architect extends _$Architect {
         } else if (result.generatedSpec != null) {
           // Deduct one credit for successful generation
           await ref.read(creditsProvider.notifier).useCredit();
+          await _markHasGeneratedSpec();
           
           // Specification ready
           state = state.copyWith(
@@ -359,6 +363,7 @@ class Architect extends _$Architect {
       
       // Deduct one credit for successful generation
       await ref.read(creditsProvider.notifier).useCredit();
+      await _markHasGeneratedSpec();
       
       // Transition to complete phase
       state = state.copyWith(
@@ -507,6 +512,16 @@ class Architect extends _$Architect {
   void reset() {
     _progressTimer?.cancel();
     state = ConversationState.initial();
+  }
+
+  Future<void> _markHasGeneratedSpec() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(AppConstants.hasGeneratedSpecKey, true);
+    } catch (e) {
+      // Non-blocking: failure to persist shouldn't block generation.
+      print('Failed to persist generated spec flag: $e');
+    }
   }
   
   /// Gets the current thinking message based on progress
